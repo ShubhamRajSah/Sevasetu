@@ -46,9 +46,19 @@ type CategoryFilter = 'All' | 'Agriculture' | 'Women' | 'Youth' | 'Artisan' | 'C
 type ViewFilter = 'all' | 'eligible' | 'near_miss';
 
 export default function App() {
-  const [language, setLanguage] = useState<Language>('en');
+  const [language, setLanguage] = useState<Language>(() => {
+    try {
+      const saved = localStorage.getItem('sevasetu_lang');
+      return saved === 'kn' || saved === 'hi' || saved === 'en' ? saved : 'en';
+    } catch {
+      return 'en';
+    }
+  });
   const [viewFilter, setViewFilter] = useState<ViewFilter>('all');
   const [hasEvaluated, setHasEvaluated] = useState<boolean>(false);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [showCompareModal, setShowCompareModal] = useState<boolean>(false);
+  const [apiMode, setApiMode] = useState<'local' | 'live'>('local');
   
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -63,11 +73,69 @@ export default function App() {
   const [casteCategory, setCasteCategory] = useState<string>('OBC');
   const [landAcres, setLandAcres] = useState<number | ''>(2.5);
 
-  // Checked documents state (stored by doc string)
-  const [checkedDocs, setCheckedDocs] = useState<Record<string, boolean>>({
-    'Aadhaar Card': true,
-    'Active Bank Account Passbook (Aadhaar Seeded & NPCI mapped)': true
+  // Checked documents state persisted in localStorage
+  const [checkedDocs, setCheckedDocs] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem('sevasetu_checked_docs');
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return {
+      'Aadhaar Card': true,
+      'Active Bank Account Passbook (Aadhaar Seeded & NPCI mapped)': true
+    };
   });
+
+  useEffect(() => {
+    try { localStorage.setItem('sevasetu_checked_docs', JSON.stringify(checkedDocs)); } catch {}
+  }, [checkedDocs]);
+
+  useEffect(() => {
+    try { localStorage.setItem('sevasetu_lang', language); } catch {}
+  }, [language]);
+
+  const applyDemoPersona = (persona: 'farmer' | 'woman' | 'graduate' | 'vendor') => {
+    if (persona === 'farmer') {
+      setAge(42); setGender('Male'); setOccupation('Farmer'); setAnnualIncome(120000); setCasteCategory('OBC'); setLandAcres(2.5);
+    } else if (persona === 'woman') {
+      setAge(34); setGender('Female'); setOccupation('Other'); setAnnualIncome(110000); setCasteCategory('OBC'); setLandAcres(0);
+    } else if (persona === 'graduate') {
+      setAge(23); setGender('Male'); setOccupation('Student'); setAnnualIncome(180000); setCasteCategory('General'); setLandAcres(0);
+    } else {
+      setAge(36); setGender('Female'); setOccupation('Street Vendor'); setAnnualIncome(150000); setCasteCategory('SC'); setLandAcres(0);
+    }
+    setHasEvaluated(true);
+    setViewFilter('eligible');
+    syncWithBackendApi();
+  };
+
+  const syncWithBackendApi = async () => {
+    try {
+      const res = await fetch('/api/check-eligibility', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          age: Number(age || 0),
+          gender,
+          annual_income: Number(annualIncome || 0),
+          occupation,
+          caste_category: casteCategory,
+          land_acres: Number(landAcres || 0)
+        })
+      });
+      if (res.ok) setApiMode('live');
+      else setApiMode('local');
+    } catch {
+      setApiMode('local');
+    }
+  };
+
+  const toggleCompare = (schemeId: string) => {
+    setCompareIds(prev => {
+      if (prev.includes(schemeId)) return prev.filter(id => id !== schemeId);
+      if (prev.length >= 3) return [...prev.slice(1), schemeId];
+      return [...prev, schemeId];
+    });
+  };
 
   // Speech Recognition (Web Speech API)
   const [isListening, setIsListening] = useState(false);
@@ -189,7 +257,7 @@ export default function App() {
     }
   };
 
-  // Quick tag click handler: immediately sets search query, reveals schemes tab, and triggers filtering
+  // Quick tag click handler: sets search query, reveals schemes tab, and scrolls
   const handleQuickTag = (tag: string) => {
     setSearchQuery(tag);
     setViewFilter('all');
@@ -199,118 +267,78 @@ export default function App() {
     }, 40);
   };
 
-  // Automatically switch to 'all' tab when user types or speaks a search query so matches are never hidden
+  // Initialize Speech Recognition
   useEffect(() => {
-    if (searchQuery.trim()) {
-      setViewFilter('all');
-    }
-  }, [searchQuery]);
-
-  // Clean up any running speech instance on component unmount
-  useEffect(() => {
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch (_) {}
-      }
-    };
-  }, []);
-
-  // Voice Search Handler with interimResults and language-aware configuration
-  const toggleSpeechRecognition = () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      console.warn("SpeechRecognition API not available in this browser environment.");
-      setSpeechBlocked(true);
-      return;
-    }
-
-    setSpeechError(null);
-
-    // If currently listening, stop it cleanly
-    if (isListening) {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch (err) {
-          console.warn("Error stopping SpeechRecognition:", err);
-        }
-      }
-      setIsListening(false);
-      return;
-    }
-
-    try {
-      // Abort any previous instance if still hanging
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch (_) {}
-      }
-
+    if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
-      recognition.interimResults = true; // Crucial so spoken words appear immediately
-
-      // Configure recognition.lang based on active language
-      if (language === 'kn') {
-        recognition.lang = 'kn-IN';
-      } else if (language === 'hi') {
-        recognition.lang = 'hi-IN';
-      } else {
-        recognition.lang = 'en-IN';
-      }
-
-      recognition.onstart = () => {
-        setIsListening(true);
-        setSpeechBlocked(false);
-        setSpeechError(null);
-      };
-
+      recognition.interimResults = false;
+      
       recognition.onresult = (event: any) => {
-        let transcript = '';
-        // Iterate through all captured results (interim and final)
-        for (let i = 0; i < event.results.length; i++) {
-          const res = event.results[i];
-          if (res && res[0] && res[0].transcript) {
-            transcript += res[0].transcript;
-          }
-        }
-
-        console.log("Captured speech:", transcript);
-
-        // Immediately update search input state in real time
-        if (transcript) {
-          setSearchQuery(transcript);
-          setViewFilter('all');
-          setSelectedCategory('All');
-        }
+        const transcript = event.results[0][0].transcript;
+        setSearchQuery(transcript);
+        setViewFilter('all');
+        setSelectedCategory('All');
+        setIsListening(false);
+        setTimeout(() => {
+          scrollToResults();
+        }, 50);
       };
 
       recognition.onerror = (event: any) => {
-        console.warn("Speech recognition error:", event.error);
-        setIsListening(false);
+        console.warn('Speech recognition error:', event.error);
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'audio-capture') {
           setSpeechBlocked(true);
           setSpeechError(null);
         } else if (event.error !== 'no-speech') {
           setSpeechError(`Voice error: ${event.error}`);
         }
+        setIsListening(false);
       };
 
       recognition.onend = () => {
-        // Always ensure listening state toggles back to idle
         setIsListening(false);
       };
 
       recognitionRef.current = recognition;
-      recognition.start();
-      setIsListening(true);
-    } catch (err: any) {
-      console.warn("Failed to start SpeechRecognition:", err);
-      setIsListening(false);
+    }
+  }, []);
+
+  // Automatically switch to 'all' tab when user types or speaks a search query
+  useEffect(() => {
+    if (searchQuery.trim()) {
+      setViewFilter('all');
+    }
+  }, [searchQuery]);
+
+  // Update speech recognition language when app language changes
+  useEffect(() => {
+    if (recognitionRef.current) {
+      if (language === 'kn') recognitionRef.current.lang = 'kn-IN';
+      else if (language === 'hi') recognitionRef.current.lang = 'hi-IN';
+      else recognitionRef.current.lang = 'en-IN';
+    }
+  }, [language]);
+
+  const toggleSpeechRecognition = () => {
+    if (!recognitionRef.current) {
       setSpeechBlocked(true);
+      return;
+    }
+    setSpeechError(null);
+    if (isListening) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+    } else {
+      try {
+        recognitionRef.current.start();
+        setIsListening(true);
+      } catch (err) {
+        console.warn('Microphone start error:', err);
+        setSpeechBlocked(true);
+        setIsListening(false);
+      }
     }
   };
 
@@ -489,115 +517,48 @@ export default function App() {
     }));
   }, [evaluatedSchemes, hasEvaluated]);
 
-  // Comprehensive search matcher checking titles, categories, occupations, descriptions, and keywords in real time
-  const matchesSearch = (scheme: Scheme, query: string): boolean => {
-    if (!query || !query.trim()) return true;
-    const q = query.toLowerCase().trim();
-
-    // 1. Direct field checks
-    const inTitle = scheme.name.toLowerCase().includes(q) ||
-                    scheme.name_kannada.toLowerCase().includes(q) ||
-                    scheme.name_hindi.toLowerCase().includes(q);
-    if (inTitle) return true;
-
-    const inCategory = scheme.category.toLowerCase().includes(q);
-    if (inCategory) return true;
-
-    const inOccupations = scheme.eligibility_criteria.occupations.some(occ => 
-      occ.toLowerCase().includes(q)
-    );
-    if (inOccupations) return true;
-
-    const inDescription = scheme.brief_description.en.toLowerCase().includes(q) ||
-                          scheme.brief_description.kn.toLowerCase().includes(q) ||
-                          scheme.brief_description.hi.toLowerCase().includes(q);
-    if (inDescription) return true;
-
-    const inBenefits = scheme.benefits.toLowerCase().includes(q) ||
-                       (scheme.benefits_kannada && scheme.benefits_kannada.toLowerCase().includes(q)) ||
-                       (scheme.benefits_hindi && scheme.benefits_hindi.toLowerCase().includes(q));
-    if (inBenefits) return true;
-
-    const inMinistry = scheme.ministry.toLowerCase().includes(q);
-    if (inMinistry) return true;
-
-    const inDocuments = scheme.required_documents.some(doc => doc.toLowerCase().includes(q));
-    if (inDocuments) return true;
-
-    // 2. Tokenized multi-word search (e.g. "small farmer", "borewell fund")
-    const tokens = q.split(/[\s,]+/).filter(t => t.length >= 2);
-    if (tokens.length > 1) {
-      const combinedText = `${scheme.name} ${scheme.name_kannada} ${scheme.name_hindi} ${scheme.category} ${scheme.brief_description.en} ${scheme.brief_description.kn} ${scheme.brief_description.hi} ${scheme.benefits} ${scheme.eligibility_criteria.occupations.join(' ')}`.toLowerCase();
-      if (tokens.some(token => combinedText.includes(token))) {
-        return true;
-      }
-    }
-
-    // 3. Trilingual domain keyword mappings
-    // Agriculture / Farmers
-    if ((q.includes('farmer') || q.includes('ರೈತ') || q.includes('किसान') || q.includes('agri') || q.includes('ಕೃಷಿ') || q.includes('crop') || q.includes('ಬೆಳೆ') || q.includes('millet') || q.includes('ಸಿರಿಧಾನ್ಯ') || q.includes('ragi') || q.includes('ರಾಗಿ') || q.includes('borewell') || q.includes('ಬೋರ್‌ವೆಲ್') || q.includes('ಕೊಳವೆ ಬಾವಿ') || q.includes('kisan')) && scheme.category === 'Agriculture') {
-      return true;
-    }
-
-    // Women / Maternity / Homemaker
-    if ((q.includes('women') || q.includes('woman') || q.includes('female') || q.includes('mother') || q.includes('pregnant') || q.includes('maternity') || q.includes('homemaker') || q.includes('ಮಹಿಳೆ') || q.includes('ತಾಯಿ') || q.includes('ಗರ್ಭಿಣಿ') || q.includes('ಬಾಣಂತಿ') || q.includes('ಹೆರಿಗೆ') || q.includes('ಗೃಹಲಕ್ಷ್ಮಿ') || q.includes('महिला') || q.includes('गर्भवती') || q.includes('गृह लक्ष्मी') || q.includes('मातृ')) && scheme.category === 'Women') {
-      return true;
-    }
-
-    // Youth / Students / Unemployed
-    if ((q.includes('student') || q.includes('youth') || q.includes('graduate') || q.includes('diploma') || q.includes('unemployed') || q.includes('allowance') || q.includes('ವಿದ್ಯಾರ್ಥಿ') || q.includes('ನಿರುದ್ಯೋಗಿ') || q.includes('ಪದವೀಧರ') || q.includes('ಯುವ ನಿಧಿ') || q.includes('छात्र') || q.includes('विद्यार्थी') || q.includes('युवा') || q.includes('बेरोजगार')) && scheme.category === 'Youth') {
-      return true;
-    }
-
-    // Street Vendors / Micro Credit
-    if ((q.includes('vendor') || q.includes('hawker') || q.includes('street') || q.includes('svanidhi') || q.includes('loan') || q.includes('credit') || q.includes('ಬೀದಿ ವ್ಯಾಪಾರಿ') || q.includes('ವ್ಯಾಪಾರಿ') || q.includes('ಸಾಲ') || q.includes('ಸ್ವನಿಧಿ') || q.includes('स्ट्रीट वेंडर') || q.includes('रेहड़ी') || q.includes('पटरी') || q.includes('स्वनिधि')) && (scheme.id === 'pm-svanidhi' || scheme.id === 'pm-vishwakarma')) {
-      return true;
-    }
-
-    // Artisans / Traditional Craftspeople
-    if ((q.includes('artisan') || q.includes('craft') || q.includes('craftsman') || q.includes('toolkit') || q.includes('carpenter') || q.includes('blacksmith') || q.includes('tailor') || q.includes('vishwakarma') || q.includes('ಕುಶಲಕರ್ಮಿ') || q.includes('ವಿಶ್ವಕರ್ಮ') || q.includes('ಟೂಲ್‌ಕಿಟ್') || q.includes('ಬಡಗಿ') || q.includes('ಕಾರಿगर') || q.includes('शिल्पकार') || q.includes('विश्वकर्मा')) && scheme.category === 'Artisan') {
-      return true;
-    }
-
-    // Healthcare
-    if ((q.includes('health') || q.includes('hospital') || q.includes('insurance') || q.includes('treatment') || q.includes('pmjay') || q.includes('ayushman') || q.includes('arogya') || q.includes('ಆರೋಗ್ಯ') || q.includes('ಆಸ್ಪತ್ರೆ') || q.includes('ಚಿಕಿತ್ಸೆ') || q.includes('ವಿಮೆ') || q.includes('ಆಯುಷ್ಮಾನ್') || q.includes('स्वास्थ्य') || q.includes('अस्पताल') || q.includes('इलाज') || q.includes('बीमा') || q.includes('आयुष्मान')) && scheme.category === 'Healthcare') {
-      return true;
-    }
-
-    // Daily-wage / MGNREGA workers
-    if ((q.includes('worker') || q.includes('daily') || q.includes('wage') || q.includes('mgnrega') || q.includes('nrega') || q.includes('100 days') || q.includes('ಕೂಲಿ') || q.includes('ಮನರೇಗಾ') || q.includes('ಉದ್ಯೋಗ ಖಾತರಿ') || q.includes('मजदूर') || q.includes('मनरेगा')) && (scheme.id === 'mgnrega' || scheme.eligibility_criteria.occupations.includes('Daily-wage'))) {
-      return true;
-    }
-
-    return false;
-  };
-
-  // Filter schemes according to active view, category, and voice/search query in real time
+  // Filter schemes according to active view, category, and voice/search query
   const displayedSchemes = useMemo(() => {
-    const q = searchQuery.trim();
-
     return evaluatedSchemes.filter(({ scheme, isEligible, isNearMiss }) => {
-      // If there is an active search query, verify it matches across titles, categories, occupations, etc.
-      if (q) {
-        const isMatch = matchesSearch(scheme, q);
-        if (!isMatch) return false;
-
-        // Respect explicit category filter if chosen and not 'All'
-        if (selectedCategory !== 'All' && scheme.category !== selectedCategory) {
-          return false;
-        }
-
-        // Respect explicit view filter tab if user chosen
-        if (viewFilter === 'eligible' && !isEligible) return false;
-        if (viewFilter === 'near_miss' && !isNearMiss) return false;
-
-        return true;
-      }
-
-      // No active search query: apply view tab & category filters
+      // View tab filter
       if (viewFilter === 'eligible' && !isEligible) return false;
       if (viewFilter === 'near_miss' && !isNearMiss) return false;
+
+      // Category filter
       if (selectedCategory !== 'All' && scheme.category !== selectedCategory) return false;
+
+      // Search & Voice query filter
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const inName = scheme.name.toLowerCase().includes(q);
+        const inKn = scheme.name_kannada.toLowerCase().includes(q);
+        const inHi = scheme.name_hindi.toLowerCase().includes(q);
+        const inDesc = scheme.brief_description.en.toLowerCase().includes(q) ||
+                       scheme.brief_description.kn.toLowerCase().includes(q) ||
+                       scheme.brief_description.hi.toLowerCase().includes(q);
+        const inCategory = scheme.category.toLowerCase().includes(q);
+        const inBenefits = scheme.benefits.toLowerCase().includes(q);
+        const inOccupations = scheme.eligibility_criteria.occupations.some(o => o.toLowerCase().includes(q));
+
+        // Trilingual keyword aliases (Farmer / ರೈತ / किसान, etc.)
+        const isFarmer = (q.includes('farmer') || q.includes('ರೈತ') || q.includes('किसान') || q.includes('agriculture') || q.includes('ಕೃಷಿ')) && scheme.category === 'Agriculture';
+        const isWomen = (q.includes('women') || q.includes('woman') || q.includes('ಮಹಿಳೆ') || q.includes('महिला') || q.includes('mother') || q.includes('ತಾಯಿ') || q.includes('ಗರ್ಭಿಣಿ')) && scheme.category === 'Women';
+        const isYouth = (q.includes('student') || q.includes('youth') || q.includes('ವಿದ್ಯಾರ್ಥಿ') || q.includes('ನಿರುದ್ಯೋಗಿ') || q.includes('छात्र') || q.includes('युवा')) && scheme.category === 'Youth';
+        const isVendor = (q.includes('vendor') || q.includes('ಬೀದಿ') || q.includes('ವ್ಯಾಪಾರಿ') || q.includes('रेहड़ी') || q.includes('loan') || q.includes('ಸಾಲ')) && (scheme.id === 'pm-svanidhi' || scheme.id === 'pm-vishwakarma');
+        const isArtisan = (q.includes('artisan') || q.includes('ಕುಶಲಕರ್ಮಿ') || q.includes('कारीगर') || q.includes('craft') || q.includes('vishwakarma')) && scheme.category === 'Artisan';
+        const isHealth = (q.includes('health') || q.includes('hospital') || q.includes('ಆರೋಗ್ಯ') || q.includes('ಆಸ್ಪತ್ರೆ') || q.includes('इलाज') || q.includes('आयुष्मान')) && scheme.category === 'Healthcare';
+        const isWorker = (q.includes('worker') || q.includes('daily') || q.includes('ಕೂಲಿ') || q.includes('मजदूर') || q.includes('nrega')) && scheme.id === 'mgnrega';
+        const isExtra = (q.includes('mudra') && scheme.id === 'pm-mudra') ||
+                        ((q.includes('electricity') || q.includes('power') || q.includes('ವಿದ್ಯುತ್') || q.includes('बिजली')) && (scheme.id === 'gruha-jyothi' || scheme.id === 'pm-surya-ghar')) ||
+                        ((q.includes('solar') || q.includes('ಸೌರ') || q.includes('सोलर')) && scheme.id === 'pm-surya-ghar') ||
+                        ((q.includes('ration') || q.includes('rice') || q.includes('ಅಕ್ಕಿ') || q.includes('अनाज')) && scheme.id === 'anna-bhagya') ||
+                        ((q.includes('bus') || q.includes('shakti') || q.includes('ಶಕ್ತಿ') || q.includes('बस')) && scheme.id === 'shakti-scheme') ||
+                        ((q.includes('sukanya') || q.includes('girl') || q.includes('save')) && scheme.id === 'sukanya-samriddhi');
+
+        if (!inName && !inKn && !inHi && !inDesc && !inCategory && !inBenefits && !inOccupations && !isFarmer && !isWomen && !isYouth && !isVendor && !isArtisan && !isHealth && !isWorker && !isExtra) {
+          return false;
+        }
+      }
 
       return true;
     });
@@ -818,6 +779,19 @@ export default function App() {
         
         {/* INTERACTIVE ELIGIBILITY ASSESSMENT WIZARD */}
         <section className="bg-white rounded-3xl shadow-sm border border-stone-200 p-6 sm:p-8 space-y-6 print:hidden">
+          {/* Quick Demo Personas for Instant Live Evaluation */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-stone-100">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Quick Demo Profiles:</span>
+              <button type="button" onClick={() => applyDemoPersona('farmer')} className="px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition">Marginal Farmer</button>
+              <button type="button" onClick={() => applyDemoPersona('woman')} className="px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition">Woman Head</button>
+              <button type="button" onClick={() => applyDemoPersona('graduate')} className="px-3 py-1.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 transition">Unemployed Graduate</button>
+              <button type="button" onClick={() => applyDemoPersona('vendor')} className="px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition">Street Vendor</button>
+            </div>
+            <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${apiMode === 'live' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-stone-100 text-stone-600 border-stone-200'}`}>
+              {apiMode === 'live' ? '● FastAPI Live' : '● Ready (Hybrid Engine)'}
+            </span>
+          </div>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-stone-100 gap-3">
             <div>
               <h2 className="text-xl sm:text-2xl font-extrabold text-stone-900 flex items-center gap-2.5">
@@ -986,6 +960,7 @@ export default function App() {
               onClick={() => {
                 setHasEvaluated(true);
                 setViewFilter('eligible');
+                syncWithBackendApi();
               }}
               className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-emerald-800 to-teal-800 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center space-x-2"
             >
@@ -1214,13 +1189,26 @@ export default function App() {
                         <span>Docs: <strong className="text-stone-800">{scheme.required_documents.length}</strong></span>
                       </div>
 
-                      <button
+                      <div className="flex items-center space-x-3 print:hidden">
+                        <button
+                          type="button"
+                          onClick={() => toggleCompare(scheme.id)}
+                          className={`px-2.5 py-1 rounded-lg font-semibold border transition ${
+                            compareIds.includes(scheme.id)
+                              ? 'bg-emerald-800 text-white border-emerald-800'
+                              : 'bg-white text-stone-600 border-stone-300 hover:border-emerald-600 hover:text-emerald-800'
+                          }`}
+                        >
+                          {compareIds.includes(scheme.id) ? '✓ Comparing' : '+ Compare'}
+                        </button>
+                        <button
                         onClick={() => setExpandedSchemeId(isExpanded ? null : scheme.id)}
                         className="font-bold text-emerald-800 hover:text-emerald-950 flex items-center space-x-1 print:hidden"
                       >
                         <span>{isExpanded ? 'Hide Documents & Criteria' : 'View Checklist & Rules'}</span>
                         {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                      </button>
+                        </button>
+                      </div>
                     </div>
 
                     {/* Expanded Checklist & Criteria Section */}
@@ -1342,6 +1330,29 @@ export default function App() {
             </button>
           </div>
 
+          {/* Document Readiness Progress Bar */}
+          {masterDocumentList.length > 0 && (() => {
+            const readyCount = masterDocumentList.filter(d => !!checkedDocs[d.docName]).length;
+            const totalCount = masterDocumentList.length;
+            const pct = Math.round((readyCount / totalCount) * 100);
+            return (
+              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2 print:hidden">
+                <div className="flex items-center justify-between text-xs sm:text-sm">
+                  <span className="font-bold text-emerald-950">
+                    Application Readiness: {readyCount} of {totalCount} documents ready
+                  </span>
+                  <span className="font-extrabold text-emerald-800">{pct}%</span>
+                </div>
+                <div className="w-full h-2.5 bg-emerald-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-emerald-600 to-teal-600 transition-all duration-300"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Checklist Items */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {masterDocumentList.map(({ docName, schemes }) => {
@@ -1393,7 +1404,7 @@ export default function App() {
             <p className="text-stone-400">East Point College of Engineering and Technology (EPCET), Bangalore</p>
           </div>
           <div className="flex items-center space-x-4">
-            <span className="text-stone-400">10 Verified Schemes</span>
+            <span className="text-stone-400">16 Verified Schemes</span>
             <span>•</span>
             <span className="text-stone-400">Web Speech & TTS Enabled</span>
             <span>•</span>
@@ -1401,6 +1412,124 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* FLOATING SCHEME COMPARE BAR */}
+      {compareIds.length > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-stone-900 text-white px-5 py-3 rounded-2xl shadow-2xl border border-stone-700 flex items-center space-x-4 print:hidden">
+          <span className="text-xs sm:text-sm font-bold">
+            {compareIds.length} scheme{compareIds.length > 1 ? 's' : ''} selected
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowCompareModal(true)}
+            className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl text-xs font-bold transition"
+          >
+            Compare Side-by-Side
+          </button>
+          <button
+            type="button"
+            onClick={() => setCompareIds([])}
+            className="text-stone-400 hover:text-white text-xs"
+            aria-label="Clear comparison"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* SIDE-BY-SIDE COMPARISON MODAL */}
+      {showCompareModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">
+          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[85vh] overflow-auto shadow-2xl border border-stone-200 p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-stone-200 pb-3">
+              <h3 className="text-lg font-extrabold text-stone-900">Side-by-Side Scheme Comparison</h3>
+              <button
+                type="button"
+                onClick={() => setShowCompareModal(false)}
+                className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr className="bg-emerald-900 text-white">
+                    <th className="p-3 border border-emerald-800 w-32">Feature</th>
+                    {compareIds.map(id => {
+                      const s = SCHEMES.find(x => x.id === id);
+                      return s ? (
+                        <th key={id} className="p-3 border border-emerald-800">{s.name}</th>
+                      ) : null;
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="p-3 border border-stone-200 font-bold bg-stone-50">Level</td>
+                    {compareIds.map(id => {
+                      const s = SCHEMES.find(x => x.id === id);
+                      return s ? <td key={id} className="p-3 border border-stone-200">{s.isKarnatakaState ? 'Karnataka State' : 'Central Govt'}</td> : null;
+                    })}
+                  </tr>
+                  <tr>
+                    <td className="p-3 border border-stone-200 font-bold bg-stone-50">Category</td>
+                    {compareIds.map(id => {
+                      const s = SCHEMES.find(x => x.id === id);
+                      return s ? <td key={id} className="p-3 border border-stone-200">{s.category}</td> : null;
+                    })}
+                  </tr>
+                  <tr>
+                    <td className="p-3 border border-stone-200 font-bold bg-stone-50">Key Benefit</td>
+                    {compareIds.map(id => {
+                      const s = SCHEMES.find(x => x.id === id);
+                      return s ? <td key={id} className="p-3 border border-stone-200">{s.benefits}</td> : null;
+                    })}
+                  </tr>
+                  <tr>
+                    <td className="p-3 border border-stone-200 font-bold bg-stone-50">Income Cap</td>
+                    {compareIds.map(id => {
+                      const s = SCHEMES.find(x => x.id === id);
+                      return s ? (
+                        <td key={id} className="p-3 border border-stone-200">
+                          {s.eligibility_criteria.max_annual_income ? `₹${s.eligibility_criteria.max_annual_income.toLocaleString()}` : 'No ceiling'}
+                        </td>
+                      ) : null;
+                    })}
+                  </tr>
+                  <tr>
+                    <td className="p-3 border border-stone-200 font-bold bg-stone-50">Documents</td>
+                    {compareIds.map(id => {
+                      const s = SCHEMES.find(x => x.id === id);
+                      return s ? (
+                        <td key={id} className="p-3 border border-stone-200">
+                          <ul className="list-disc pl-4 space-y-0.5">
+                            {s.required_documents.map(d => <li key={d}>{d}</li>)}
+                          </ul>
+                        </td>
+                      ) : null;
+                    })}
+                  </tr>
+                  <tr>
+                    <td className="p-3 border border-stone-200 font-bold bg-stone-50">Official Portal</td>
+                    {compareIds.map(id => {
+                      const s = SCHEMES.find(x => x.id === id);
+                      return s ? (
+                        <td key={id} className="p-3 border border-stone-200">
+                          <a href={s.official_portal_url} target="_blank" rel="noreferrer" className="text-emerald-700 font-bold underline">
+                            Visit Portal →
+                          </a>
+                        </td>
+                      ) : null;
+                    })}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

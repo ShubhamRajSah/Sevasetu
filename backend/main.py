@@ -333,7 +333,17 @@ KEYWORD_TO_SCHEMES: Dict[str, Dict[str, Any]] = {
     "loan": {"schemes": ["pm-svanidhi", "pm-vishwakarma"], "lang": "en"},
     "svanidhi": {"schemes": ["pm-svanidhi"], "lang": "en"},
     "credit": {"schemes": ["pm-svanidhi", "pm-vishwakarma"], "lang": "en"},
-    "working capital": {"schemes": ["pm-svanidhi"], "lang": "en"},
+    "working capital": {"schemes": ["pm-svanidhi", "pm-mudra"], "lang": "en"},
+    "mudra": {"schemes": ["pm-mudra"], "lang": "en"},
+    "business": {"schemes": ["pm-mudra", "pm-svanidhi"], "lang": "en"},
+    "electricity": {"schemes": ["gruha-jyothi", "pm-surya-ghar"], "lang": "en"},
+    "solar": {"schemes": ["pm-surya-ghar"], "lang": "en"},
+    "ration": {"schemes": ["anna-bhagya"], "lang": "en"},
+    "food": {"schemes": ["anna-bhagya"], "lang": "en"},
+    "bus": {"schemes": ["shakti-scheme"], "lang": "en"},
+    "shakti": {"schemes": ["shakti-scheme"], "lang": "en"},
+    "sukanya": {"schemes": ["sukanya-samriddhi"], "lang": "en"},
+    "savings": {"schemes": ["sukanya-samriddhi"], "lang": "en"},
 
     # Kannada - Vendor
     "ಬೀದಿ ವ್ಯಾಪಾರಿ": {"schemes": ["pm-svanidhi"], "lang": "kn"},

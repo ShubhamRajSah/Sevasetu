@@ -318,7 +318,189 @@ SCHEMES: List[Dict[str, Any]] = [
         ],
         "official_portal_url": "https://pmmvy.wcd.gov.in"
     }
+    ,
+    {
+        "id": "pm-mudra",
+        "name": "PM Mudra Yojana (PMMY)",
+        "name_kannada": "ಪ್ರಧಾನ ಮಂತ್ರಿ ಮುದ್ರಾ ಯೋಜನೆ (PMMY)",
+        "name_hindi": "प्रधानमंत्री मुद्रा योजना (PMMY)",
+        "category": "Credit",
+        "ministry": "Ministry of Finance (Central)",
+        "brief_description": {
+            "en": "Collateral-free micro-enterprise loans up to ₹10 Lakh (Shishu, Kishor, and Tarun categories) to help small business owners, artisans, and self-employed citizens start or expand income-generating enterprises.",
+            "kn": "ಸಣ್ಣ ಉದ್ಯಮಿಗಳು, ಕುಶಲಕರ್ಮಿಗಳು ಮತ್ತು ಸ್ವಯಂ ಉದ್ಯೋಗಿಗಳಿಗೆ ಯಾವುದೇ ಭದ್ರತೆ ಇಲ್ಲದೆ ₹10 ಲಕ್ಷದವರೆಗೆ ವ್ಯಾಪಾರ ಸಾಲ ಒದಗಿಸುವ ಯೋಜನೆ.",
+            "hi": "छोटे व्यापारियों, कारीगरों और स्वरोजगार करने वालों को बिना किसी गारंटी के ₹10 लाख तक का ऋण उपलब्ध कराने वाली योजना।"
+        },
+        "benefits": "Collateral-free loans: Shishu (up to ₹50,000), Kishor (₹50,001–₹5 Lakh), Tarun (₹5–₹10 Lakh).",
+        "eligibility_criteria": {
+            "min_age": 18,
+            "max_age": 65,
+            "gender": "All",
+            "max_annual_income": 800000,
+            "occupations": ["Street Vendor", "Artisan", "Other", "Unemployed", "Daily-wage"],
+            "caste_categories": ["General", "OBC", "SC", "ST", "All"],
+            "land_holding_max_acres": None
+        },
+        "required_documents": [
+            "Aadhaar Card",
+            "PAN Card",
+            "Business Address Proof / Simple Business Plan",
+            "Active Bank Account Passbook (Aadhaar Seeded & NPCI mapped)",
+            "Passport Size Photograph"
+        ],
+        "official_portal_url": "https://www.mudra.org.in"
+    },
+    {
+        "id": "gruha-jyothi",
+        "name": "Gruha Jyothi Scheme",
+        "name_kannada": "ಗೃಹ ಜ್ಯೋತಿ ಯೋಜನೆ (ಕರ್ನಾಟಕ)",
+        "name_hindi": "गृह ज्योति योजना (कर्नाटक)",
+        "category": "Credit",
+        "ministry": "Energy Department (Government of Karnataka)",
+        "brief_description": {
+            "en": "Provides up to 200 units of free electricity per month to eligible domestic households in Karnataka to reduce monthly living costs.",
+            "kn": "ಕರ್ನಾಟಕದ ಅರ್ಹ ಗೃಹ ಬಳಕೆದಾರರಿಗೆ ಪ್ರತಿ ತಿಂಗಳು 200 ಯೂನಿಟ್‌ಗಳವರೆಗೆ ಉಚಿತ ವಿದ್ಯುತ್ ನೀಡುವ ಗ್ಯಾರಂಟಿ ಯೋಜನೆ.",
+            "hi": "कर्नाटक के पात्र घरेलू परिवारों को प्रति माह 200 यूनिट तक मुफ्त बिजली प्रदान करने वाली योजना।"
+        },
+        "benefits": "Zero electricity bill for eligible domestic usage up to 200 units per month.",
+        "eligibility_criteria": {
+            "min_age": 18,
+            "max_age": None,
+            "gender": "All",
+            "max_annual_income": None,
+            "occupations": ["All"],
+            "caste_categories": ["General", "OBC", "SC", "ST", "All"],
+            "land_holding_max_acres": None
+        },
+        "required_documents": [
+            "Aadhaar Card",
+            "Electricity Consumer ID / Account ID (RR Number)",
+            "Rental Agreement (if tenant)",
+            "Mobile Number linked to Aadhaar"
+        ],
+        "official_portal_url": "https://sevasindhugs.karnataka.gov.in"
+    },
+    {
+        "id": "anna-bhagya",
+        "name": "Anna Bhagya Scheme",
+        "name_kannada": "ಅನ್ನ ಭಾಗ್ಯ ಯೋಜನೆ (ಕರ್ನಾಟಕ)",
+        "name_hindi": "अन्न भाग्य योजना (कर्नाटक)",
+        "category": "Healthcare",
+        "ministry": "Department of Food, Civil Supplies & Consumer Affairs (Government of Karnataka)",
+        "brief_description": {
+            "en": "Guarantees 10 kg of free food grains (or equivalent DBT cash transfer) per member per month to Antyodaya and BPL ration card families in Karnataka.",
+            "kn": "ಕರ್ನಾಟಕದ ಅಂತ್ಯೋದಯ ಮತ್ತು ಬಿಪಿಎಲ್ ಕುಟುಂಬಗಳ ಪ್ರತಿ ಸದಸ್ಯರಿಗೆ ತಿಂಗಳಿಗೆ 10 ಕೆ.ಜಿ ಉಚಿತ ಆಹಾರ ಧಾನ್ಯ ನೀಡುವ ಯೋಜನೆ.",
+            "hi": "कर्नाटक के अंत्योदय एवं बीपीएल परिवारों के प्रत्येक सदस्य को प्रति माह 10 किग्रा मुफ्त अनाज की गारंटी।"
+        },
+        "benefits": "10 kg free food grains per person/month (5 kg PDS rice + cash equivalent DBT for additional 5 kg).",
+        "eligibility_criteria": {
+            "min_age": 18,
+            "max_age": None,
+            "gender": "All",
+            "max_annual_income": 120000,
+            "occupations": ["All"],
+            "caste_categories": ["General", "OBC", "SC", "ST", "All"],
+            "land_holding_max_acres": None
+        },
+        "required_documents": [
+            "BPL / Antyodaya (AAY) Ration Card",
+            "Aadhaar Card of Family Members",
+            "Active Bank Account Passbook (Aadhaar Seeded & NPCI mapped)",
+            "Mobile Number linked to Aadhaar"
+        ],
+        "official_portal_url": "https://ahara.kar.nic.in"
+    },
+    {
+        "id": "shakti-scheme",
+        "name": "Shakti Scheme (Free Bus Travel for Women)",
+        "name_kannada": "ಶಕ್ತಿ ಯೋಜನೆ (ಮಹಿಳೆಯರಿಗೆ ಉಚಿತ ಬಸ್ ಪ್ರಯಾಣ)",
+        "name_hindi": "शक्ति योजना (महिलाओं के लिए मुफ्त बस यात्रा)",
+        "category": "Women",
+        "ministry": "Transport Department (Government of Karnataka)",
+        "brief_description": {
+            "en": "Provides free travel for all women and transgender citizens domiciled in Karnataka on non-luxury state-run buses (KSRTC, BMTC, NWKRTC, KKRTC).",
+            "kn": "ಕರ್ನಾಟಕದ ಎಲ್ಲಾ ಮಹಿಳೆಯರು ಮತ್ತು ಲಿಂಗತ್ವ ಅಲ್ಪಸಂಖ್ಯಾತರಿಗೆ ಸರ್ಕಾರಿ ಸಾಮಾನ್ಯ ಬಸ್‌ಗಳಲ್ಲಿ ಉಚಿತ ಪ್ರಯಾಣ ಸೌಲಭ್ಯ.",
+            "hi": "कर्नाटक की सभी महिलाओं और ट्रांसजेंडर नागरिकों के लिए साधारण सरकारी बसों में मुफ्त यात्रा सुविधा।"
+        },
+        "benefits": "100% free ordinary & express bus travel across Karnataka within state borders.",
+        "eligibility_criteria": {
+            "min_age": 18,
+            "max_age": None,
+            "gender": "Female",
+            "max_annual_income": None,
+            "occupations": ["All"],
+            "caste_categories": ["General", "OBC", "SC", "ST", "All"],
+            "land_holding_max_acres": None
+        },
+        "required_documents": [
+            "Aadhaar Card (Karnataka Address Proof)",
+            "Voter ID / Driving Licence (optional alternative ID)",
+            "Shakti Smart Card (via Seva Sindhu)"
+        ],
+        "official_portal_url": "https://sevasindhugs.karnataka.gov.in"
+    },
+    {
+        "id": "pm-surya-ghar",
+        "name": "PM Surya Ghar: Muft Bijli Yojana",
+        "name_kannada": "ಪಿಎಂ ಸೂರ್ಯ ಘರ್: ಮುಫ್ತ್ ಬಿಜ್ಲಿ ಯೋಜನೆ",
+        "name_hindi": "पीएम सूर्य घर: मुफ्त बिजली योजना",
+        "category": "Credit",
+        "ministry": "Ministry of New and Renewable Energy (Central)",
+        "brief_description": {
+            "en": "Provides central capital subsidy up to ₹78,000 for installing residential rooftop solar panels (1 kW to 3 kW).",
+            "kn": "ಮನೆಯ ಮೇಲ್ಛಾವಣಿಯಲ್ಲಿ ಸೋಲಾರ್ ಪ್ಯಾನೆಲ್ ಅಳವಡಿಸಲು ₹78,000 ವರೆಗೆ ಸಬ್ಸಿಡಿ ನೀಡುವ ಕೇಂದ್ರ ಯೋಜನೆ.",
+            "hi": "घर की छत पर सोलर पैनल लगाने के लिए ₹78,000 तक की सब्सिडी और 300 यूनिट मुफ्त बिजली।"
+        },
+        "benefits": "Subsidy of ₹30,000 (1 kW), ₹60,000 (2 kW), or ₹78,000 (3 kW+) directly into homeowner's bank account.",
+        "eligibility_criteria": {
+            "min_age": 18,
+            "max_age": None,
+            "gender": "All",
+            "max_annual_income": None,
+            "occupations": ["All"],
+            "caste_categories": ["General", "OBC", "SC", "ST", "All"],
+            "land_holding_max_acres": None
+        },
+        "required_documents": [
+            "Aadhaar Card",
+            "Latest Electricity Bill",
+            "House Ownership Proof / Property Tax Receipt",
+            "Active Bank Account Passbook (Aadhaar Seeded & NPCI mapped)"
+        ],
+        "official_portal_url": "https://pmsuryaghar.gov.in"
+    },
+    {
+        "id": "sukanya-samriddhi",
+        "name": "Sukanya Samriddhi Yojana (SSY)",
+        "name_kannada": "ಸುಕನ್ಯಾ ಸಮೃದ್ಧಿ ಯೋಜನೆ (SSY)",
+        "name_hindi": "सुकन्या समृद्धि योजना (SSY)",
+        "category": "Women",
+        "ministry": "Ministry of Finance (Central)",
+        "brief_description": {
+            "en": "Government-backed small savings scheme for the girl child offering high tax-free interest and Section 80C benefits.",
+            "kn": "ಹೆಣ್ಣು ಮಕ್ಕಳ ಉನ್ನತ ಶಿಕ್ಷಣ ಮತ್ತು ಭವಿಷ್ಯದ ಆರ್ಥಿಕ ಭದ್ರತೆಗಾಗಿ ಹೆಚ್ಚಿನ ತೆರಿಗೆ-ಮುಕ್ತ ಬಡ್ಡಿದರ ನೀಡುವ ಸರ್ಕಾರಿ ಉಳಿತಾಯ ಯೋಜನೆ.",
+            "hi": "बालिका की उच्च शिक्षा और सुरक्षित भविष्य के लिए उच्च कर-मुक्त ब्याज वाली सरकारी बचत योजना।"
+        },
+        "benefits": "High sovereign-backed tax-free interest rate (8.2% p.a. indicative), ₹250 to ₹1.5 Lakh/year.",
+        "eligibility_criteria": {
+            "min_age": 18,
+            "max_age": 55,
+            "gender": "All",
+            "max_annual_income": None,
+            "occupations": ["All"],
+            "caste_categories": ["General", "OBC", "SC", "ST", "All"],
+            "land_holding_max_acres": None
+        },
+        "required_documents": [
+            "Birth Certificate of the Girl Child (below age 10)",
+            "Aadhaar Card of Parent / Guardian",
+            "PAN Card of Parent / Guardian",
+            "Address Proof & Passport Size Photographs"
+        ],
+        "official_portal_url": "https://www.nsiindia.gov.in"
+    }
 ]
+
 
 
 def get_scheme_by_id(scheme_id: str) -> Optional[Dict[str, Any]]:
